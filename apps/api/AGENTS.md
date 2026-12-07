@@ -37,9 +37,12 @@ cd apps/api && ./gradlew koverHtmlReport                                    # co
   repository, service, or entity.
 - `ApplicationModules.verify()` in `ModularityTests` fails the build on any
   violation. Fix the code, never relax the verification.
-- The same verification also runs at application startup
-  (`spring-modulith-runtime` + `spring.modulith.runtime.verification-enabled`)
-  — a violation prevents the app from booting.
+- The same verification runs at application startup in the default/development
+  profiles (`spring.modulith.runtime.verification-enabled=true`). Production
+  skips this duplicate ArchUnit scan on Render's small CPU; CI and Release run
+  `ModularityTests` before packaging. Do not remove or weaken those tests.
+  Set `SPRING_MODULITH_RUNTIME_VERIFICATION_ENABLED=true` to restore the startup
+  check during investigation. Runtime metadata and JDBC events remain enabled.
 
 ## Conventions
 

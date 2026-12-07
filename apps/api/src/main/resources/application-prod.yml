@@ -6,6 +6,12 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+  modulith:
+    runtime:
+      # 018 기동 개선: 동일 산출물의 경계 검사는 CI/Release의 ModularityTests가 보장한다.
+      # 운영의 작은 CPU에서 ArchUnit 스캔을 다시 하지 않는다. 필요하면
+      # SPRING_MODULITH_RUNTIME_VERIFICATION_ENABLED=true로 되돌릴 수 있다.
+      verification-enabled: false
 
 springdoc:
   api-docs:

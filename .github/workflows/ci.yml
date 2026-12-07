@@ -42,6 +42,7 @@ jobs:
             infra:
               - 'infra/**'
               - '.github/workflows/deploy-web.yml'
+              - '.github/workflows/release.yml'
               - '.github/workflows/ci.yml'
 
   api:
@@ -265,6 +266,7 @@ jobs:
       - run: bash infra/tests/deploy_test.sh
       - run: shellcheck infra/scripts/*.sh infra/tests/*.sh
       - run: python3 -m unittest discover -s infra/gcp/tests -v
+      - run: python3 -m unittest discover -s infra/render/tests -v
       - name: Validate deployment workflow
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint@sha256:6f03470d0152251d7f07f7c4dc019dbe7024c72cd952f839544c7798843efa8f -shellcheck= .github/workflows/deploy-web.yml .github/workflows/release.yml
       - run: shellcheck infra/gcp/scripts/*.sh infra/gcp/vm/*.sh infra/render/scripts/*.sh

@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-07",
+  "base_commit": "23b520c65ddc9697807ca168671c720a27ad8377",
+  "environment": {
+    "platform": "local Docker Desktop linux/arm64",
+    "cpus": 1.0,
+    "api_memory": "512m",
+    "jdk": "25.0.5",
+    "postgres": "17 with pgvector, fresh empty database for every trial",
+    "aot_required": true,
+    "image_id": "sha256:13617bf2bb06efe81bbb13b68066300577f12084260a71206188bd4851592580"
+  },
+  "timing_origin": "Immediately before docker run of the API; database already accepting connections",
+  "local_build_note": "Application Dockerfile instructions unchanged; only the remote Dockerfile syntax directive was omitted in a temporary local build copy because the Docker credential helper stalled. Production Dockerfile unchanged.",
+  "trials": [
+    {
+      "pair": 1,
+      "verification": true,
+      "liveness_seconds": 40.926,
+      "usable_seconds": 41.191,
+      "first_feed_seconds": 0.266,
+      "memory_after_feed": "455.8MiB / 512MiB"
+    },
+    {
+      "pair": 1,
+      "verification": false,
+      "liveness_seconds": 10.79,
+      "usable_seconds": 11.18,
+      "first_feed_seconds": 0.39,
+      "memory_after_feed": "401.2MiB / 512MiB"
+    },
+    {
+      "pair": 2,
+      "verification": false,
+      "liveness_seconds": 10.608,
+      "usable_seconds": 10.908,
+      "first_feed_seconds": 0.3,
+      "memory_after_feed": "408.6MiB / 512MiB"
+    },
+    {
+      "pair": 2,
+      "verification": true,
+      "liveness_seconds": 43.016,
+      "usable_seconds": 43.241,
+      "first_feed_seconds": 0.225,
+      "memory_after_feed": "449.7MiB / 512MiB"
+    },
+    {
+      "pair": 3,
+      "verification": true,
+      "liveness_seconds": 40.792,
+      "usable_seconds": 41.312,
+      "first_feed_seconds": 0.52,
+      "memory_after_feed": "449.9MiB / 512MiB"
+    },
+    {
+      "pair": 3,
+      "verification": false,
+      "liveness_seconds": 17.715,
+      "usable_seconds": 17.994,
+      "first_feed_seconds": 0.279,
+      "memory_after_feed": "415.4MiB / 512MiB"
+    }
+  ],
+  "medians": {
+    "true": {
+      "liveness_seconds": 40.926,
+      "usable_seconds": 41.312,
+      "first_feed_seconds": 0.266
+    },
+    "false": {
+      "liveness_seconds": 10.79,
+      "usable_seconds": 11.18,
+      "first_feed_seconds": 0.3
+    }
+  },
+  "reduction_percent": {
+    "liveness_seconds": 73.64,
+    "usable_seconds": 72.94
+  },
+  "memory_medians_mib": {
+    "true": 449.9,
+    "false": 408.6
+  },
+  "limitations": [
+    "Local timings are not Render measurements.",
+    "Memory was sampled after the first feed, not peak RSS.",
+    "The database was empty; this is startup plus one public read, not a production load test."
+  ]
+}

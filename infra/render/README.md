@@ -49,9 +49,45 @@ Actions의 **Release** 워크플로를 손으로 실행한다([release.yml](../.
 손으로 이미지를 만들 때는 이렇게 한다. 맥(arm64)에서 `linux/amd64`를 만들면 에뮬레이션이라 10분 넘게 걸린다.
 
 ```bash
-cd apps/api && ./gradlew bootJar && cd ../..
+cd apps/api
+./gradlew test --tests com.ogu.ModularityTests
+./gradlew bootJar
+cd ../..
 infra/render/scripts/build-image.sh ghcr.io/hyunolike/5959-api:<태그> linux/amd64
 ```
+
+모듈 검사와 패키징은 별도 Gradle 호출로 실행한다. `ModularityTests`의 Documenter가
+기동에 쓰는 모듈 메타데이터도 생성한다. 이미지 스크립트는 JAR에 그 파일이 없으면
+중단한다. 기본 Docker 주소 풀이 가득 찬 로컬 환경에서는 비어 있는 대역을
+`AOT_DOCKER_SUBNET=10.253.59.0/24`처럼 지정할 수 있다. 기존 네트워크는 지우지 않는다.
+
+### 기동 시간 비교
+
+운영 프로필은 모듈 경계의 중복 검사를 생략한다. CI와 Release는 같은 검사를 계속
+수행한다. 문제가 의심되면 `SPRING_MODULITH_RUNTIME_VERIFICATION_ENABLED=true`로
+기동 검사를 되살릴 수 있다. Flyway 마이그레이션과 Hibernate 스키마 검증은 유지한다.
+
+```bash
+python3 infra/render/scripts/benchmark-startup.py \
+  --image ghcr.io/hyunolike/5959-api:<태그> \
+  --runs 3 --cpus 1 --require-aot --output /tmp/ogu-startup/result.json
+```
+
+측정은 로컬에 매번 빈 Postgres를 만들고, 같은 이미지의 검증 켜기/끄기를 번갈아
+실행한다. API는 512MiB로 제한한다. liveness가 UP인 시점과 첫 공개 피드의 정상
+응답까지 걸린 시간을 각각 남긴다. 피드 실패를 재시도로 감추지 않는다. 결과 JSON과
+각 실행의 API 로그를 출력 경로에 둔다. 오류나 SIGTERM에도 자체 자원을 정리한다.
+Docker 주소 풀이 가득 차면 `--subnet <비어 있는 대역>`을 지정한다.
+`--require-aot`는 캐시를 사용할 수 없으면 JVM 기동을 실패시킨다. 캐시가 없는
+runtime 이미지를 비교할 때는 이 옵션을 뺀다.
+실행 CPU 아키텍처와 CPU 제한이 Render와 다르면 절대 기동 시간은 비교하지 않는다.
+
+2026-12-07 로컬 arm64 AOT 이미지(CPU 1개, 512MiB)에서 3쌍 비교한 중앙값이다.
+기동부터 첫 공개 피드 정상 응답까지 41.312초 → 11.180초, 첫 피드 직후 메모리는
+449.9MiB → 408.6MiB였다. 모든 실행에서 AOT 캐시 사용을 강제했다.
+[원자료](../../specs/018-free-infra/benchmarks/2026-12-07-startup.json)와
+[측정 조건](../../specs/018-free-infra/research.md)에 한계를 적었다.
+운영은 아직 이 변경을 배포하지 않았으므로 아래 Render 실측값은 이전 수치다.
 
 배포 동안 Render는 새 인스턴스가 뜰 때까지 옛 인스턴스로 요청을 받는다. 그래서 기동에 4분쯤 걸려도 회원에게 끊기지 않는다. 다만 두 인스턴스가 잠깐 함께 돌아, 그 사이 같은 회원이 양쪽에서 레이드를 공격하면 기여 일부가 빠질 수 있다(research R6).
 
