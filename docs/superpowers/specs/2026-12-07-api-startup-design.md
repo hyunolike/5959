@@ -54,6 +54,6 @@ OTel 활성화 설정은 바꾸지 않는다.
 
 `ModularityTests`의 Documenter가 `build/resources/main`에 메타데이터를 생성한다.
 깨끗한 `build`에서는 bootJar가 test보다 먼저 실행되므로 이전 빌드 산출물의
-존재에 기대면 안 된다. Release에서 ModularityTests를 먼저 완료하고 별도
-Gradle 호출로 bootJar를 만든다. 이미지 스크립트는 JAR의 메타데이터가 빠지면
+존재에 기대면 안 된다. CI와 Release에서 모듈 테스트를 먼저 완료하고 별도
+Gradle 호출로 bootJar를 만든다. 이미지 스크립트와 CI는 JAR의 메타데이터가 빠지면
 실패시킨다. 로컬 측정과 실제 배포 모두 같은 패키징 조건을 지킨다.

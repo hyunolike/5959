@@ -80,6 +80,11 @@ jobs:
           path: apps/api/build/spring-modulith-docs
           retention-days: 30
       # 이미지가 실제로 뜨고 헬스 체크를 통과하는지 확인한다(호스트 아키텍처만, push는 하지 않는다)
+      - name: 검증한 모듈 메타데이터를 JAR에 포함
+        run: |
+          # build의 bootJar는 테스트보다 먼저 돈다. Documenter가 만든 메타데이터를 다시 담는다.
+          ./gradlew bootJar
+          jar tf build/libs/api.jar | grep -E '^(BOOT-INF/classes/)?META-INF/spring-modulith/application-modules\.json$'
       - name: Docker 이미지 빌드
         run: docker build -t ogu-api:ci .
       - name: 비루트 사용자의 에이전트 접근 확인
