@@ -83,7 +83,13 @@ jobs:
       - name: Docker 이미지 빌드
         run: docker build -t ogu-api:ci .
       - name: 비루트 사용자의 에이전트 접근 확인
-        run: docker run --rm --entrypoint sh ogu-api:ci -c 'test -r /app/otel/opentelemetry-javaagent.jar'
+        run: |
+          docker run --rm --entrypoint sh ogu-api:ci -c '
+            id
+            ls -ld /app /app/otel
+            ls -l /app/otel/opentelemetry-javaagent.jar
+            test -r /app/otel/opentelemetry-javaagent.jar
+          '
       - name: Docker 이미지 기동 스모크 테스트
         run: |
           set -euo pipefail

@@ -14,15 +14,17 @@ WORKDIR /app
 
 # 운영에서만 JAVA_TOOL_OPTIONS로 켠다. 설정은 표준 OTEL_* 환경변수로 한다.
 # Render 무료에서는 켜지 않는다. CPU 0.1개에서는 기동이 크게 늘어난다(research R1).
-ADD --chmod=644 https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v${OTEL_AGENT_VERSION}/opentelemetry-javaagent.jar /app/otel/opentelemetry-javaagent.jar
+ADD https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v${OTEL_AGENT_VERSION}/opentelemetry-javaagent.jar /app/otel/opentelemetry-javaagent.jar
 
 # 원격 ADD의 모드가 0600으로 남는 빌더도 있어 비루트 실행 사용자의 읽기를 명시적으로 보장한다.
-RUN chmod 0644 /app/otel/opentelemetry-javaagent.jar \
+RUN chmod 0755 /app /app/otel \
+    && chmod 0644 /app/otel/opentelemetry-javaagent.jar \
     && groupadd --system app && useradd --system --gid app app
 # 기동 캐시는 jar가 풀린 모양(실행 jar + lib/)에서만 쓸 수 있어 미리 푼다.
 COPY build/libs/api.jar /tmp/api.jar
 RUN java -Djarmode=tools -jar /tmp/api.jar extract --destination /app/run && rm /tmp/api.jar
 USER app
+RUN test -r /app/otel/opentelemetry-javaagent.jar
 WORKDIR /app/run
 
 EXPOSE 8080

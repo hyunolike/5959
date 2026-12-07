@@ -36,7 +36,7 @@ Vercel의 콜드 요청 첫 응답 최댓값은 1.12초였다. Render의 상세 
 
 ## 변경 대상
 
-`apps/api/src/main/resources/application-prod.yml`, `apps/api/AGENTS.md`,
+`apps/api/src/main/resources/application-prod.yml`, `apps/api/AGENTS.md`, `apps/api/Dockerfile`,
 `infra/render/scripts/benchmark-startup.py`, `infra/render/README.md`,
 `infra/render/tests/test_benchmark_startup.py`, `.github/workflows/release.yml`,
 `.github/workflows/ci.yml`, `infra/render/scripts/build-image.sh`,
