@@ -26,3 +26,13 @@
 
 최종 AOT 이미지(strict mode) 비교 3쌍이 모두 통과했고, 생성한 DB 익명 볼륨
 6개가 남지 않았음을 각각 ID로 확인했다. API 전체 clean build와 정적 검사도 통과했다.
+
+## PR CI 후속 수정
+
+API 전체 테스트는 통과했지만 이미지 스모크에서 OTel JAR 로딩이 실패했다.
+같은 로컬 runtime 이미지의 app 사용자로 `java -javaagent:... -version`을
+실행해 실패를 재현했고, 파일이 root 소유 0600이며 읽기 거부임을 확인했다.
+Dockerfile에 명시적인 chmod 0644를 추가하고 CI에 비루트 사용자 읽기 검사를
+추가했다. JVM 에이전트 기동 검사는 유지한다.
+수정한 이미지에서 app 사용자의 파일 읽기와 같은 `java -javaagent:... -version`
+명령이 모두 종료 코드 0으로 통과했다. 파일 권한은 0644로 확인했다.

@@ -44,6 +44,12 @@ Vercel의 콜드 요청 첫 응답 최댓값은 1.12초였다. Render의 상세 
 Release도 패키징할 소스의 ModularityTests를 실행한다. 추가 최적화는 측정으로
 근거가 확인된 경우에만 포함한다.
 
+PR CI에서 확인된 이미지 실행 문제도 배포 전에 고친다. 원격 ADD로 받은 OTel
+JAR가 root 전용 0600으로 남아 비루트 app 사용자가 읽지 못했고, JVM 에이전트
+로딩이 실패했다. Dockerfile에서 읽기 권한을 명시하고 CI가 app 사용자로 먼저
+읽기를 확인한다. 기대 동작은 기존 OTel 포함 이미지의 정상 기동이며 운영의
+OTel 활성화 설정은 바꾸지 않는다.
+
 ## 조사 중 확인한 패키징 조건
 
 `ModularityTests`의 Documenter가 `build/resources/main`에 메타데이터를 생성한다.
