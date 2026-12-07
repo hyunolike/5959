@@ -47,3 +47,11 @@ CI는 실행 UID와 전체 경로 권한을 출력해 실패 원인을 바로 �
 실행하고 메타데이터 포함을 검사한다. 메타데이터가 든 로컬 이미지에서 같은
 에이전트를 켜고 CPU 2개/512MiB로 기동과 첫 피드까지 통과했다(11.682초,
 첫 피드 직후 472MiB). 이 보완은 CI 이미지를 Release의 패키징 순서와 맞춘다.
+
+깨끗한 CI에서 별도 bootJar도 UP-TO-DATE로 생략돼 JAR 검사가 실패했다.
+동일한 Gradle 데몬에서 `clean bootJar test --tests com.ogu.ModularityTests`를
+실행하면 메타데이터 파일은 생기지만 최초 JAR에는 없다. 이어서 보통 bootJar는
+UP-TO-DATE로 생략되고 파일이 계속 빠진다. `bootJar --rerun`은 JAR 작업만 다시
+실행하며 메타데이터가 포함된다. 세 단계를 연속 실행해 모두 종료 코드 0과
+각 JAR의 실제 ZIP 목록으로 확인했다. CI, Release와 수동 빌드 안내에 같은 명령을
+반영했다. 기존 JAR 내부 검사도 유지해 이 조건이 다시 깨지면 배포 전에 막는다.

@@ -51,7 +51,7 @@ Actions의 **Release** 워크플로를 손으로 실행한다([release.yml](../.
 ```bash
 cd apps/api
 ./gradlew test --tests com.ogu.ModularityTests
-./gradlew bootJar
+./gradlew bootJar --rerun
 cd ../..
 infra/render/scripts/build-image.sh ghcr.io/hyunolike/5959-api:<태그> linux/amd64
 ```

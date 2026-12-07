@@ -5,7 +5,7 @@
 # 빈 Postgres를 잠깐 띄우고 마이그레이션까지 돌린다. 학습에 쓰는 비밀값은 모두 가짜다.
 #
 # 쓰는 법: infra/render/scripts/build-image.sh <이미지 태그> [플랫폼]
-#   먼저 apps/api에서 ModularityTests를 돌리고, 별도 ./gradlew bootJar로 jar를 만든다.
+#   먼저 apps/api에서 ModularityTests를 돌리고, 별도 ./gradlew bootJar --rerun으로 jar를 만든다.
 #   플랫폼 기본값은 linux/amd64(Render).
 #   캐시는 같은 JDK, 같은 CPU 종류에서만 쓸 수 있다. 다른 플랫폼에서 돌리면 에뮬레이션이라 느리다.
 set -euo pipefail
@@ -53,7 +53,7 @@ fi
 # Documenter가 검증한 모듈 메타데이터를 먼저 만들고, 그 뒤 bootJar로 패키징해야 한다.
 # 빠지면 운영에서 모듈 식별자를 찾으려고 ArchUnit 스캔을 다시 하게 된다.
 if ! jar tf "$API_DIR/build/libs/api.jar" | grep -E '^(BOOT-INF/classes/)?META-INF/spring-modulith/application-modules\.json$' >/dev/null; then
-  echo "모듈 메타데이터가 없습니다. ModularityTests를 돌린 뒤 별도 명령으로 bootJar를 다시 만드세요." >&2
+  echo "모듈 메타데이터가 없습니다. ModularityTests 뒤 ./gradlew bootJar --rerun을 실행하세요." >&2
   exit 1
 fi
 
