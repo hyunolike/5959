@@ -346,6 +346,11 @@ ogu:
     # 메일의 링크가 가리키는 웹의 주소
     link-base: ${OGU_WEB_ORIGIN:http://localhost:3000}
     ttl: 30m
+  push:
+    enabled: ${OGU_PUSH_ENABLED:false}
+    public-key: ${OGU_PUSH_VAPID_PUBLIC_KEY:}
+    private-key: ${OGU_PUSH_VAPID_PRIVATE_KEY:}
+    subject: ${OGU_PUSH_VAPID_SUBJECT:}
   sse:
     # 스트림에 바로 붙는 브라우저의 출처(콤마 구분). prod에서 비면 기동하지 않는다(ProdAuthSettingsCheck)
     allowed-origins: ${OGU_SSE_ALLOWED_ORIGINS:}

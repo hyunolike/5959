@@ -5,9 +5,11 @@ import com.ogu.notification.domain.LikeParticipantRepository
 import com.ogu.notification.domain.NewNotification
 import com.ogu.notification.domain.NotificationRepository
 import com.ogu.notification.domain.NotificationSequenceRepository
+import com.ogu.notification.push.PushNotificationRequested
 import com.ogu.notification.stream.LocalSignalPublisher
 import com.ogu.notification.stream.NotificationSignal
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import org.springframework.transaction.interceptor.TransactionAspectSupport
 import org.springframework.transaction.support.TransactionSynchronizationManager
@@ -26,6 +28,7 @@ import java.time.temporal.ChronoUnit
  *   research R8) 삽입은 건너뛰지만 받은 번호는 빈 채로 남는다. 재전송은 `seq >` 비교라 빈칸은 해가 없다(research R4).
  */
 @Component
+@Suppress("LongParameterList") // Each collaborator participates in the same commit-bound notification write.
 class NotificationWriter(
     private val sequences: NotificationSequenceRepository,
     private val notifications: NotificationRepository,
@@ -33,6 +36,7 @@ class NotificationWriter(
     private val signals: LocalSignalPublisher,
     private val memberApi: MemberApi,
     private val clock: Clock,
+    private val events: ApplicationEventPublisher,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -88,6 +92,7 @@ class NotificationWriter(
             return false
         }
         signals.publish(NotificationSignal.New(receiverId, seq))
+        events.publishEvent(PushNotificationRequested(receiverId, seq))
         return true
     }
 
@@ -110,6 +115,7 @@ class NotificationWriter(
             )
         notifications.insertIfAbsent(notification) ?: return
         signals.publish(NotificationSignal.New(draft.receiverId, seq))
+        events.publishEvent(PushNotificationRequested(draft.receiverId, seq))
     }
 
     private fun requireTransaction() {

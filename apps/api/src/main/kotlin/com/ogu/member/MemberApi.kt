@@ -24,6 +24,15 @@ interface MemberApi {
      */
     fun isWithdrawn(memberId: Long): Boolean
 
+    /** Push delivery checks current session ownership, expiry and revocation through this facade. */
+    fun activeSessionIds(
+        memberId: Long,
+        sessionIds: Collection<UUID>,
+    ): Set<UUID>
+
+    /** Serializes this member's push subscription changes in the caller's write transaction. */
+    fun lockForPushSubscription(memberId: Long)
+
     /** 실시간 알림 스트림용 일회용 연결 표를 발급한다(004 research R3). 30초 안에 한 번만 쓸 수 있다. */
     fun issueStreamTicket(
         memberId: Long,

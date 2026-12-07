@@ -3,6 +3,7 @@ package com.ogu.member.application
 import com.ogu.member.MemberApi
 import com.ogu.member.MemberInfo
 import com.ogu.member.StreamTicket
+import com.ogu.member.domain.AuthSessionRepository
 import com.ogu.member.domain.Member
 import com.ogu.member.domain.MemberKind
 import com.ogu.member.domain.MemberRepository
@@ -13,6 +14,7 @@ import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
 import java.util.UUID
 
 /**
@@ -23,6 +25,8 @@ import java.util.UUID
 class MemberQueryService(
     private val memberRepository: MemberRepository,
     private val streamTickets: StreamTicketService,
+    private val sessions: AuthSessionRepository,
+    private val clock: Clock,
 ) : MemberApi {
     override fun getMember(memberId: Long): MemberInfo = getProfile(memberId).toInfo()
 
@@ -34,6 +38,18 @@ class MemberQueryService(
     override fun isWithdrawn(memberId: Long): Boolean = memberRepository.isWithdrawn(memberId)
 
     override fun isOperator(memberId: Long): Boolean = memberRepository.existsByIdAndRole(memberId, MemberRole.OPERATOR)
+
+    override fun activeSessionIds(
+        memberId: Long,
+        sessionIds: Collection<UUID>,
+    ): Set<UUID> = if (sessionIds.isEmpty()) emptySet() else sessions.activeIds(memberId, sessionIds, clock.instant())
+
+    @Transactional(propagation = Propagation.MANDATORY, readOnly = false)
+    override fun lockForPushSubscription(memberId: Long) {
+        if (memberRepository.lockForWithdrawal(memberId) == null || memberRepository.isWithdrawn(memberId)) {
+            throw BusinessException(ErrorCode.UNAUTHORIZED)
+        }
+    }
 
     // 연결 표는 쓰기라 읽기 전용 트랜잭션 밖에서 한 문장씩 자동 커밋한다
     @Transactional(propagation = Propagation.NOT_SUPPORTED)

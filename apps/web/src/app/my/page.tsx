@@ -10,6 +10,7 @@ import {
 } from "@/entities/member";
 import { LogoutButton } from "@/features/auth/logout";
 import { stopNotificationStream } from "@/features/notification-stream";
+import { PushSettings } from "@/features/push-notifications";
 import { Button, Card, Spinner } from "@/shared/ui";
 import { EmotionStatsPanel } from "@/widgets/emotion-stats-panel";
 import { MyActivity } from "@/widgets/my-activity";
@@ -36,6 +37,7 @@ export default function MyPage() {
         </div>
       </header>
       <Profile />
+      <DeviceNotifications />
       <EmotionStatsPanel />
       {/* 고른 탭을 주소 검색어에서 읽는다(useSearchParams). */}
       <Suspense
@@ -49,6 +51,11 @@ export default function MyPage() {
       </Suspense>
     </div>
   );
+}
+
+function DeviceNotifications() {
+  const { data: member } = useMeQuery();
+  return member ? <PushSettings memberId={member.id} /> : null;
 }
 
 function Profile() {
