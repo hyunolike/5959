@@ -63,6 +63,68 @@
 - 응답 실패 3건의 원인은 확인하지 못했다(k6가 응답을 받지 못함).
 
 
+### 기동 개선 조사 (2026-12-07)
+
+Vercel CLI로 운영 배포 `23b520c`와 서울 함수 리전(`icn1`)을 확인했다. 첫 화면은
+0.30초, API liveness는 0.41초였다. 최근 1시간의 콜드 요청 첫 응답 최댓값은
+1.12초였다. 반면 `/api/public/feed`는 이미 실행 중인 함수에서도 업스트림
+대기 15초 뒤 504가 2건 발생했다. 이 자료만으로 Render의 기동 세부 구간이나
+Neon의 휴면 복귀를 확정할 수는 없다.
+
+`spring.modulith.runtime.verification-enabled=true`는 기동마다 ArchUnit으로
+모듈 구조를 읽고 검증한다. CI의 `ModularityTests`에서도 같은 경계를 검사한다.
+prod에서만 중복 검사를 생략하고, 개발 기본값과 CI 검사는 유지하기로 했다.
+Release에서도 패키징할 소스의 `ModularityTests`를 먼저 실행한다. 이벤트 JDBC
+저장소와 Flyway, Hibernate 스키마 검증, 운영 설정 검증은 유지한다.
+
+추가로 깨끗한 `build`에서는 bootJar가 test보다 먼저 실행되어, Documenter가
+테스트 중 만든 `META-INF/spring-modulith/application-modules.json`이 JAR에
+없을 수 있었다. 이 파일이 없으면 런타임 모듈 식별자 구성에서 다시 스캔한다.
+Release를 검사와 패키징의 별도 Gradle 호출로 나누고, 이미지 스크립트에서
+메타데이터가 없는 JAR를 거부한다. `clean build`의 최초 JAR에 파일이 없고
+이미지 빌드가 Docker 작업 전에 거부하는 것을 실제로 확인했다.
+
+탐색 비교는 기존 arm64 이미지 `ogu-api:e2e`, 로컬 Docker CPU 1개와 512MiB,
+각 실행마다 새 빈 PostgreSQL 17에서 했다. 검증 켬/끔 순서의 1쌍에서 liveness는
+32.672초 → 11.349초, 첫 공개 피드 정상 응답까지는 32.821초 → 11.561초였다.
+첫 피드 직후 메모리는 486.8MiB → 421.9MiB였다. 이는 가설 확인용 한 쌍이며,
+실제 Render의 기동 시간이나 최종 산출물의 개선율로 쓰지 않는다.
+
+재현 도구는 `infra/render/scripts/benchmark-startup.py`다. 같은 이미지 ID를
+고정하고 켬/끔 순서를 쌍마다 바꾼다. 실패와 시간 초과를 JSON에 남기고 0이
+아닌 코드로 끝낸다. 측정기 회귀 테스트 8개와 실제 시간 초과,
+SIGTERM 중단 후 자체 자원 정리를 검증했다. 설계와 검증 기준은
+`docs/superpowers/specs/2026-12-07-api-startup-design.md`에 있다.
+
+**최종 AOT 이미지 비교**(로컬 Docker Desktop, linux/arm64, JDK 25.0.5,
+CPU 1개, API 512MiB, 각 실행에 새 빈 Postgres 17, `-XX:AOTMode=on` 강제):
+
+| 쌍 | 검사 켬: liveness / 첫 피드까지 | 검사 끔: liveness / 첫 피드까지 |
+|---|---|---|
+| 1 (켬 → 끔) | 40.926초 / 41.191초 | 10.790초 / 11.180초 |
+| 2 (끔 → 켬) | 43.016초 / 43.241초 | 10.608초 / 10.908초 |
+| 3 (켬 → 끔) | 40.792초 / 41.312초 | 17.715초 / 17.994초 |
+| 중앙값 | 40.926초 / 41.312초 | 10.790초 / 11.180초 |
+
+- liveness까지 73.64%, 첫 피드 정상 응답까지 72.94% 줄어 채택 기준(각 10%)을
+  충족했다. 여섯 실행 모두 성공했고, 첫 피드 실패를 재시도한 표본은 없다.
+- 첫 피드 직후 메모리 중앙값은 449.9MiB → 408.6MiB였다. peak 메모리는 아니다.
+- 이미 뜬 서버에 대한 첫 피드 HTTP 자체의 중앙값은 0.266초 → 0.300초다.
+  개선된 것은 기동부터 사용할 수 있기까지의 대기 시간이며, 쿼리 성능 개선은 아니다.
+- Docker 디스크가 가득 차 AOT 확인이 한 번 실패했다. 승인받은 미사용 빌드
+  캐시만 정리한 뒤 최종 비교를 실행했다. 기존 이미지, 컨테이너와 DB는 지우지 않았다.
+- Docker 인증 도우미가 외부 Dockerfile frontend 조회에서 멈춰 로컬 검증용
+  복사본에서는 `# syntax` 주석만 뺐다. 앱의 Dockerfile 명령과 저장소 원본은
+  바꾸지 않았다. 실제 Render의 CPU, 아키텍처와 휴면 복귀 시간을 재현한 값은 아니다.
+- API clean build: 테스트 1,528개 중 통과 1,521, 건너뜀 7, 실패/오류 0.
+  ktlint, detekt, 커버리지 검증과 별도 bootJar까지 통과했다. 측정기 테스트 8개,
+  인프라 Python 테스트 40개, 배포 셸 테스트 11개 및 shellcheck/actionlint 통과.
+- 최종 비교에서 생성한 DB 익명 볼륨 6개 모두 삭제됐음을 각각 ID로 확인했다.
+
+[최종 측정 원자료](benchmarks/2026-12-07-startup.json)를 함께 둔다.
+운영 배포나 Render 재시작은 하지 않았다. 배포 뒤 실제 휴면 복귀와 첫 로그인까지
+재는 것은 운영 검증으로 남는다.
+
 ## R2. DB 연결 풀은 쉬는 연결을 두지 않고, 연결 확인 쿼리를 보내지 않는다
 
 **결정**: HikariCP를 `minimum-idle: 0`, `idle-timeout: 60s`, `keepalive-time: 0`, `max-lifetime: 30m`, `maximum-pool-size: 5`, `connection-timeout: 15s`로 둔다.

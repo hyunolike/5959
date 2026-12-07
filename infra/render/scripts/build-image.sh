@@ -5,7 +5,8 @@
 # 빈 Postgres를 잠깐 띄우고 마이그레이션까지 돌린다. 학습에 쓰는 비밀값은 모두 가짜다.
 #
 # 쓰는 법: infra/render/scripts/build-image.sh <이미지 태그> [플랫폼]
-#   먼저 apps/api에서 ./gradlew bootJar로 jar를 만든다. 플랫폼 기본값은 linux/amd64(Render).
+#   먼저 apps/api에서 ModularityTests를 돌리고, 별도 ./gradlew bootJar --rerun으로 jar를 만든다.
+#   플랫폼 기본값은 linux/amd64(Render).
 #   캐시는 같은 JDK, 같은 CPU 종류에서만 쓸 수 있다. 다른 플랫폼에서 돌리면 에뮬레이션이라 느리다.
 set -euo pipefail
 
@@ -39,7 +40,7 @@ APP_ENV=(
 )
 
 cleanup() {
-  docker rm -f "$TRAIN" "$DB" >/dev/null 2>&1 || true
+  docker rm -fv "$TRAIN" "$DB" >/dev/null 2>&1 || true
   docker network rm "$NETWORK" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -49,11 +50,23 @@ if [[ ! -f "$API_DIR/build/libs/api.jar" ]]; then
   exit 1
 fi
 
+# Documenter가 검증한 모듈 메타데이터를 먼저 만들고, 그 뒤 bootJar로 패키징해야 한다.
+# 빠지면 운영에서 모듈 식별자를 찾으려고 ArchUnit 스캔을 다시 하게 된다.
+if ! jar tf "$API_DIR/build/libs/api.jar" | grep -E '^(BOOT-INF/classes/)?META-INF/spring-modulith/application-modules\.json$' >/dev/null; then
+  echo "모듈 메타데이터가 없습니다. ModularityTests 뒤 ./gradlew bootJar --rerun을 실행하세요." >&2
+  exit 1
+fi
+
 echo "1/4 캐시 없는 이미지를 빌드합니다 ($PLATFORM)"
 docker build --platform "$PLATFORM" --target runtime -t "$TAG-runtime" "$API_DIR"
 
 echo "2/4 학습용 Postgres를 띄웁니다"
-docker network create "$NETWORK" >/dev/null
+# 기존 개발 네트워크로 기본 주소 풀이 가득 찬 로컬 환경에서만 별도 대역을 지정한다.
+NETWORK_ARGS=()
+if [[ -n "${AOT_DOCKER_SUBNET:-}" ]]; then
+  NETWORK_ARGS+=(--subnet "$AOT_DOCKER_SUBNET")
+fi
+docker network create "${NETWORK_ARGS[@]}" "$NETWORK" >/dev/null
 docker run -d --name "$DB" --network "$NETWORK" \
   -e POSTGRES_DB=ogu -e POSTGRES_USER=ogu -e POSTGRES_PASSWORD=ogu \
   pgvector/pgvector:pg17 >/dev/null

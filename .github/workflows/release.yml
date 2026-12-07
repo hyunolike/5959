@@ -42,7 +42,11 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew bootJar
+      # 운영 기동에서는 중복 경계 검사를 생략한다. 배포할 바로 그 소스에서 검사한다.
+      - run: ./gradlew test --tests com.ogu.ModularityTests
+        working-directory: apps/api
+      # Documenter의 메타데이터는 Gradle이 추적하는 생성 출력이 아니므로 JAR 작업을 다시 실행한다.
+      - run: ./gradlew bootJar --rerun
         working-directory: apps/api
       - name: 기동 캐시를 담은 이미지 빌드
         run: infra/render/scripts/build-image.sh ogu-api:release linux/amd64
