@@ -39,6 +39,17 @@ dependencies {
     // 015: 비밀번호 재설정 메일(SMTP). spring.mail.*를 설정하지 않으므로 Boot의 메일 자동 설정과 헬스 지표는 켜지지 않는다
     implementation("org.springframework.boot:spring-boot-starter-mail")
 
+    // Only cryptographic request preparation; JDK HttpClient owns transport and timeouts.
+    implementation("nl.martijndwars:web-push:5.1.2") {
+        exclude(group = "org.apache.httpcomponents", module = "httpasyncclient")
+        exclude(group = "org.asynchttpclient", module = "async-http-client")
+        exclude(group = "com.beust", module = "jcommander")
+        exclude(group = "org.bouncycastle", module = "bcprov-jdk15on")
+        exclude(group = "org.bitbucket.b_c", module = "jose4j")
+    }
+    implementation("org.bouncycastle:bcprov-jdk18on:1.84")
+    implementation("org.bitbucket.b_c:jose4j:0.9.6")
+
     runtimeOnly("org.springframework.modulith:spring-modulith-runtime")
     runtimeOnly("org.postgresql:postgresql")
 

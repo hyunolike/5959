@@ -20,6 +20,8 @@ const LOGO_BYTES = "logo-png";
 type Listener = (event: FakeEvent) => void;
 
 interface FakeEvent {
+  data?: { json(): unknown };
+  notification?: { data: unknown; close(): void };
   request?: { method: string; url: string; mode: string };
   responded?: Promise<Response>;
   waits: Promise<unknown>[];
@@ -50,7 +52,24 @@ function loadWorker({
     },
     location: { origin: ORIGIN },
     skipWaiting: vi.fn(async () => {}),
-    clients: { claim: vi.fn(async () => {}) },
+    registration: { showNotification: vi.fn(async () => {}) },
+    clients: {
+      claim: vi.fn(async () => {}),
+      matchAll: vi
+        .fn<
+          () => Promise<
+            {
+              url: string;
+              navigate: ReturnType<typeof vi.fn>;
+              focus: ReturnType<typeof vi.fn>;
+            }[]
+          >
+        >()
+        .mockResolvedValue([]),
+      openWindow: vi
+        .fn<(url: string) => Promise<void>>()
+        .mockResolvedValue(undefined),
+    },
   };
   const caches = {
     open: async () => ({
@@ -71,7 +90,11 @@ function loadWorker({
   const fetch = vi.fn<(request: unknown) => Promise<Response>>();
   new Function("self", "caches", "fetch", SOURCE)(self, caches, fetch);
 
-  function dispatch(type: string, request?: FakeEvent["request"]): FakeEvent {
+  function dispatch(
+    type: string,
+    request?: FakeEvent["request"],
+    extra: Partial<FakeEvent> = {},
+  ): FakeEvent {
     const event: FakeEvent = {
       request,
       waits: [],
@@ -81,6 +104,7 @@ function loadWorker({
       waitUntil(promise) {
         this.waits.push(promise);
       },
+      ...extra,
     };
     listeners[type](event);
     return event;
@@ -111,6 +135,90 @@ afterEach(() => {
 });
 
 describe("public/sw.js", () => {
+  it.each([
+    undefined,
+    {
+      json: () => {
+        throw new SyntaxError("bad JSON");
+      },
+    },
+    {
+      json: () => ({
+        title: "private name",
+        body: "private content",
+        tag: "notification-7",
+        url: "https://evil.test/post/1",
+      }),
+    },
+  ])(
+    "PUSH always displays generic text, including malformed or empty data",
+    async (data) => {
+      const worker = loadWorker();
+      await Promise.all(worker.dispatch("push", undefined, { data }).waits);
+      expect(worker.self.registration.showNotification).toHaveBeenCalledWith(
+        "오구오구",
+        expect.objectContaining({
+          body: "새 알림이 도착했어요",
+          icon: LOGO_PATH,
+        }),
+      );
+    },
+  );
+  it.each([
+    "https://evil.test/post/1",
+    "//evil.test/raid",
+    "/post/not-a-number",
+    "/settings",
+    "/post/1/../../raid",
+    "/\\evil.test/raid",
+    "/report/2026-99-99",
+    "/post/%31",
+    "/raid?redirect=https://evil.test",
+  ])("PUSH rejects unsafe notification destination %s", async (url) => {
+    const worker = loadWorker();
+    const close = vi.fn();
+    await Promise.all(
+      worker.dispatch("notificationclick", undefined, {
+        notification: { data: { url }, close },
+      }).waits,
+    );
+    expect(close).toHaveBeenCalled();
+    expect(worker.self.clients.openWindow).toHaveBeenCalledWith(
+      ORIGIN + "/notifications",
+    );
+  });
+  it.each([
+    "/post/42",
+    "/raid",
+    "/report/2026-12-07",
+    "/notifications",
+    "/post/42#comments",
+  ])("PUSH opens an allowed destination %s", async (url) => {
+    const worker = loadWorker();
+    await Promise.all(
+      worker.dispatch("notificationclick", undefined, {
+        notification: { data: { url }, close: vi.fn() },
+      }).waits,
+    );
+    expect(worker.self.clients.openWindow).toHaveBeenCalledWith(ORIGIN + url);
+  });
+  it("PUSH reuses a same-origin window, skipping foreign clients", async () => {
+    const worker = loadWorker();
+    const focus = vi.fn();
+    const navigate = vi.fn(async () => ({ focus }));
+    worker.self.clients.matchAll.mockResolvedValue([
+      { url: "https://evil.test/", navigate: vi.fn(), focus: vi.fn() },
+      { url: ORIGIN + "/my", navigate, focus },
+    ]);
+    await Promise.all(
+      worker.dispatch("notificationclick", undefined, {
+        notification: { data: { url: "/post/42" }, close: vi.fn() },
+      }).waits,
+    );
+    expect(navigate).toHaveBeenCalledWith(ORIGIN + "/post/42");
+    expect(focus).toHaveBeenCalled();
+    expect(worker.self.clients.openWindow).not.toHaveBeenCalled();
+  });
   it("COLDSTART-AC1 서버가 1초 안에 답하면 그 응답을 그대로 쓴다", async () => {
     const worker = loadWorker();
     worker.fetch.mockResolvedValue(new Response("real page"));

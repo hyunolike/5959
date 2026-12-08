@@ -392,6 +392,25 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/notifications/push": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 현재 로그인 기기의 Web Push 설정 */
+    get: operations["getPushSettings"];
+    /** 현재 로그인 기기의 Web Push 구독 등록 */
+    put: operations["subscribePush"];
+    post?: never;
+    /** 현재 로그인 기기의 Web Push 구독 해제 */
+    delete: operations["unsubscribePush"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/notifications": {
     parameters: {
       query?: never;
@@ -1216,6 +1235,20 @@ export interface components {
     LikeResult: {
       likeCount: number;
       likedByMe: boolean;
+    };
+    PushState: {
+      enabled: boolean;
+      publicKey: string | null;
+      subscribed: boolean;
+      /** @description 현재 로그인 세션에 등록된 endpoint */
+      endpoint: string | null;
+    };
+    PushSubscriptionRequest: {
+      endpoint: string;
+      keys: {
+        p256dh: string;
+        auth: string;
+      };
     };
     /**
      * @description POST_COMMENT 내 글의 댓글, POST_REPLY 내 글의 답글, COMMENT_REPLY 내 댓글의 답글,
@@ -2794,6 +2827,80 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      503: components["responses"]["Maintenance"];
+    };
+  };
+  getPushSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 푸시 설정. 응답은 Cache-Control no-store다. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["PushState"];
+            error: null;
+          };
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+    };
+  };
+  subscribePush: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PushSubscriptionRequest"];
+      };
+    };
+    responses: {
+      /** @description 등록됨 */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      503: components["responses"]["Maintenance"];
+    };
+  };
+  unsubscribePush: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 해제됨 */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
       503: components["responses"]["Maintenance"];
     };
   };

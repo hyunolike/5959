@@ -45,9 +45,11 @@ export const env = createEnv({
   },
   client: {
     NEXT_PUBLIC_SENTRY_DSN: z.string().min(1).optional(),
+    NEXT_PUBLIC_APP_BUILD_ID: z.string().min(1).default("development"),
   },
   experimental__runtimeEnv: {
     NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
+    NEXT_PUBLIC_APP_BUILD_ID: process.env.NEXT_PUBLIC_APP_BUILD_ID,
   },
   // 변수 사이의 조합 규칙. 서버에서만 검사한다(브라우저 번들에는 서버 변수가 없다).
   createFinalSchema: (shape, isServer) =>

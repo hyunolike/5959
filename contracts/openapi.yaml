@@ -428,6 +428,25 @@ components:
       properties:
         likeCount: { type: integer }
         likedByMe: { type: boolean }
+    PushState:
+      type: object
+      required: [enabled, publicKey, subscribed, endpoint]
+      properties:
+        enabled: { type: boolean }
+        publicKey: { type: [string, 'null'] }
+        subscribed: { type: boolean }
+        endpoint: { type: [string, 'null'], description: 현재 로그인 세션에 등록된 endpoint }
+    PushSubscriptionRequest:
+      type: object
+      required: [endpoint, keys]
+      properties:
+        endpoint: { type: string, maxLength: 2048 }
+        keys:
+          type: object
+          required: [p256dh, auth]
+          properties:
+            p256dh: { type: string, maxLength: 128 }
+            auth: { type: string, maxLength: 128 }
     NotificationType:
       type: string
       description: |
@@ -1812,6 +1831,50 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Maintenance' }
+
+  /api/v1/notifications/push:
+    get:
+      tags: [notification]
+      operationId: getPushSettings
+      summary: 현재 로그인 기기의 Web Push 설정
+      responses:
+        '200':
+          description: 푸시 설정. 응답은 Cache-Control no-store다.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data, error]
+                properties:
+                  success: { type: boolean, const: true }
+                  data: { $ref: '#/components/schemas/PushState' }
+                  error: { type: 'null' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [notification]
+      operationId: subscribePush
+      summary: 현재 로그인 기기의 Web Push 구독 등록
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushSubscriptionRequest' }
+      responses:
+        '204': { description: 등록됨 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Maintenance' }
+    delete:
+      tags: [notification]
+      operationId: unsubscribePush
+      summary: 현재 로그인 기기의 Web Push 구독 해제
+      responses:
+        '204': { description: 해제됨 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/Maintenance' }
 
   /api/v1/notifications:

@@ -134,3 +134,54 @@ pg_restore --clean --if-exists --no-owner --no-privileges -d "<대상 DB 주소>
 | 종료 대기 | `maxShutdownDelaySeconds`를 받지 않는다. 기본 30초 안에 레이드 기록을 쓰고 끝낸다 | `render blueprints validate` |
 | 나가는 메일 포트 | 25, 465, 587이 막혀 Resend의 2587을 쓴다 | research R7 |
 | OTel 에이전트 | 켜지 않는다. CPU 0.1개에서는 기동이 크게 늘어난다 | research R1 |
+
+## 6. PWA 기기 알림(Web Push)
+
+Web Push는 기본으로 꺼져 있다. 키가 없는 개발 및 테스트 환경에서도 API와 SSE는
+기존처럼 기동한다. 운영에서 켤 때 아래 값을 Render API 서비스에 설정하고 재배포한다.
+
+| 환경 변수 | 값 |
+|---|---|
+| `OGU_PUSH_ENABLED` | 활성화할 때 `true`, 기본 `false` |
+| `OGU_PUSH_VAPID_PUBLIC_KEY` | P-256 비압축 공개 키의 base64url 값(65바이트) |
+| `OGU_PUSH_VAPID_PRIVATE_KEY` | 비공개 scalar의 base64url 값(32바이트). 비밀 값으로 보관 |
+| `OGU_PUSH_VAPID_SUBJECT` | 운영 연락처 `mailto:` 또는 HTTPS 주소. 예: `https://new.5959.site` |
+
+활성화하면 시작 시 키의 길이, 곡선점과 키 쌍, 연락처 형식을 검증한다. 키나 구독
+endpoint를 로그에 남기지 않는다. 브라우저로 전달하는 것은 공개 키뿐이다.
+키 쌍은 한 번 만들고 배포 사이에 유지한다. 바꾸면 사용자가 알림 설정을 다시
+켜서 새 공개 키로 등록해야 한다.
+
+Node.js로 생성해 터미널 출력 없이 로컬 파일로 보관하는 예시다. 명령은 운영자가
+직접 실행한다. 만들어진 파일은 저장소 밖에 두고 비밀번호 관리자에 옮긴 뒤 지운다.
+
+```bash
+node --input-type=module <<'JS'
+import { createECDH } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+const pair = createECDH('prime256v1');
+pair.generateKeys();
+const scalar = pair.getPrivateKey();
+const privateKey = Buffer.concat([Buffer.alloc(32 - scalar.length), scalar]);
+const values = {
+  OGU_PUSH_VAPID_PUBLIC_KEY: pair.getPublicKey().toString('base64url'),
+  OGU_PUSH_VAPID_PRIVATE_KEY: privateKey.toString('base64url'),
+  OGU_PUSH_VAPID_SUBJECT: 'https://new.5959.site',
+};
+writeFileSync(join(homedir(), '.ogu-vapid.json'), JSON.stringify(values, null, 2), {
+  mode: 0o600, flag: 'wx',
+});
+JS
+```
+
+회원은 온보딩 뒤 마이페이지의 기기 알림에서 직접 권한을 허용한다. iPhone과
+iPad에서는 홈 화면에 설치한 PWA에서 켠다. 브라우저와 OS 정책에 따라 전달이
+늦거나 생략될 수 있어 알림 목록이 원본이다. 로그아웃하거나 세션이 만료되면
+전송 전 세션 확인으로 제외하며 해당 구독을 지운다. 회원별 구독은 최대 10개다.
+
+API는 알려진 브라우저 푸시 서비스만 허용한다. 리다이렉트를 따르지 않고 연결은
+3초, 요청은 5초 안에 끝낸다. 전송 TTL은 1시간이고 404/410 구독은 삭제한다.
+개별 전송 실패는 다음 기기와 SSE를 막지 않으며 자동 재전송하지 않는다.
+잠금 화면 문구는 ‘오구오구 / 새 알림이 도착했어요’로 고정한다.

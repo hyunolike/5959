@@ -38,6 +38,15 @@ services:
         sync: false
       - key: OGU_SSE_ALLOWED_ORIGINS
         sync: false
+      # Web Push defaults off. Configure matching VAPID keys before enabling (infra/render/README.md).
+      - key: OGU_PUSH_ENABLED
+        value: "false"
+      - key: OGU_PUSH_VAPID_PUBLIC_KEY
+        sync: false
+      - key: OGU_PUSH_VAPID_PRIVATE_KEY
+        sync: false
+      - key: OGU_PUSH_VAPID_SUBJECT
+        value: https://new.5959.site
       - key: OAUTH_ALLOWED_REDIRECT_URIS
         sync: false
       - key: KAKAO_LOGIN_ENABLED

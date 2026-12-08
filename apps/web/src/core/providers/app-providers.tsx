@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { InstallAppProvider } from "@/features/install-app";
 import { InteractionProvider } from "@/shared/ui";
 
+import { DeploymentAutoUpdate } from "../pwa";
 import { QueryProvider } from "./query-provider";
 import { AuthenticatedApiBoundary } from "./authenticated-api-boundary";
 
@@ -20,6 +21,7 @@ export function AppProviders({
     <InteractionProvider>
       <InstallAppProvider>
         <QueryProvider>
+          <DeploymentAutoUpdate />
           <AuthenticatedApiBoundary authenticated={authenticated}>
             {children}
           </AuthenticatedApiBoundary>
